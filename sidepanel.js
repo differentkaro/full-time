@@ -75,9 +75,10 @@ function teamEl(name, logoUrl) {
     return t;
 }
 
-function showToast(msg) {
+function showToast(msg, type) {
     const t = $('toast');
     t.textContent = msg;
+    t.classList.toggle('error', type !== 'success');
     t.hidden = false;
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => { t.hidden = true; }, 4500);
@@ -89,8 +90,7 @@ async function watch(match, btn) {
     const prev = label.textContent;
     btn.disabled = true;
     btn.classList.add('loading');
-    btn.prepend(el('span', 'spinner'));
-    label.textContent = 'Opening stream...';
+    label.textContent = 'Loading\u2026';
     try {
         const res = await chrome.runtime.sendMessage({ type: 'PLAY_MATCH', match });
         if (!res || !res.success) throw new Error((res && res.error) || 'Could not start stream');
@@ -99,48 +99,47 @@ async function watch(match, btn) {
     } finally {
         btn.disabled = false;
         btn.classList.remove('loading');
-        const sp = btn.querySelector('.spinner');
-        if (sp) sp.remove();
         label.textContent = prev;
     }
 }
 
-function cardEl(m) {
+const PHASE = { 1: '1H', 2: 'HT', 3: '2H' };
+
+function rowEl(m) {
     const live = isLive(m);
-    const card = el('article', 'card' + (live ? ' is-live' : ''));
-    const top = el('div', 'card-top');
-    top.append(el('span', '', m.leagueEn || ''));
+    const d = parseTime(m);
+    const row = el('article', 'row' + (live ? ' is-live' : ''));
+    const main = el('div', 'row-main');
+    const meta = el('div', 'meta');
     if (live) {
-        const b = el('span', 'badge-live');
-        b.append(el('span', 'dot'), document.createTextNode('LIVE'));
-        top.append(b);
+        meta.append(el('span', 'hl', 'LIVE ' + (PHASE[m.state] || '')));
+    } else if (d) {
+        meta.textContent = formatKickoff(d).day;
+    } else {
+        meta.textContent = 'TBD';
     }
     const teams = el('div', 'teams');
-    const mid = el('div', 'mid');
-    if (live) {
-        mid.append(el('div', 'score', `${m.homeScore ?? 0} - ${m.awayScore ?? 0}`));
-    } else {
-        const d = parseTime(m);
-        const k = el('div', 'kick');
-        if (d) {
-            const f = formatKickoff(d);
-            k.textContent = `${f.day} ${f.hm}`;
-        } else {
-            k.textContent = 'TBD';
-        }
-        mid.append(k);
-    }
-    teams.append(teamEl(m.homeName, m.homeLogoUrl), mid, teamEl(m.awayName, m.awayLogoUrl));
+    teams.append(teamEl(m.homeName, m.homeLogoUrl), teamEl(m.awayName, m.awayLogoUrl));
 
     const btn = el('button', 'watch');
     btn.type = 'button';
-    btn.append(el('span', 'label', live ? 'Watch Live' : 'Watch Stream'));
+    btn.append(el('span', 'label', 'Watch'));
     btn.setAttribute('aria-label', `Watch ${m.homeName || ''} vs ${m.awayName || ''}`);
     if ('hasChannel' in m && !m.hasChannel) btn.title = 'No channel flag from API (stream may still be available)';
     btn.addEventListener('click', () => watch(m, btn));
+    main.append(meta, teams, btn);
 
-    card.append(top, teams, btn);
-    return card;
+    const side = el('div', 'row-side');
+    if (live) {
+        const sc = el('div', 'score');
+        sc.setAttribute('aria-label', `Score ${m.homeScore ?? 0} to ${m.awayScore ?? 0}`);
+        sc.append(el('span', '', m.homeScore ?? 0), el('span', '', m.awayScore ?? 0));
+        side.append(sc);
+    } else {
+        side.append(el('div', 'kick', d ? formatKickoff(d).hm : 'TBD'));
+    }
+    row.append(main, side);
+    return row;
 }
 
 function filtered() {
@@ -153,9 +152,9 @@ function filtered() {
     });
 }
 
-function stateBox(icon, title, text, retry) {
-    const b = el('div', 'state');
-    b.append(el('div', 'emoji', icon), el('h2', '', title), el('p', '', text));
+function stateBox(icon, title, text, retry, isError) {
+    const b = el('div', 'state' + (isError ? ' is-error' : ''));
+    b.append(el('h2', '', title), el('p', '', text));
     if (retry) {
         const r = el('button', 'btn', 'Retry');
         r.type = 'button';
@@ -173,24 +172,24 @@ function render() {
     $('cLive').textContent = base.filter(isLive).length;
     $('cUp').textContent = base.filter(isUpcoming).length;
     const liveN = base.filter(isLive).length;
-    $('liveCount').textContent = `${liveN} live`;
+    $('liveCount').textContent = `${liveN} ON`;
     $('livePill').classList.toggle('none', liveN === 0);
     document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.filter === state.filter)));
     $('footer').hidden = !state.site;
-    $('siteLabel').textContent = state.site ? `Connected: ${state.site}` : '';
+    $('siteLabel').textContent = state.site ? `CONNECTED \u2014 ${state.site}` : '';
 
     if (state.loading && base.length === 0) {
         for (let i = 0; i < 4; i++) list.append(el('div', 'skeleton'));
         return;
     }
     if (state.error && base.length === 0) {
-        list.append(stateBox('!', 'Could not load matches', state.error, true));
+        list.append(stateBox('!', 'Offline', state.error, true, true));
         return;
     }
     const items = filtered();
     if (items.length === 0) {
         const searching = state.query.trim();
-        list.append(stateBox('o', searching ? 'No results' : 'No matches right now',
+        list.append(stateBox('o', searching ? 'No results' : 'No matches',
             searching ? 'Try a different team or league.' : 'Check back soon or refresh.', !searching));
         return;
     }
@@ -205,15 +204,15 @@ function render() {
         const head = el('button', 'league-head');
         head.type = 'button';
         head.setAttribute('aria-expanded', String(!state.collapsed.has(name)));
-        head.innerHTML = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+        head.innerHTML = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
         head.append(el('span', 'name', name), el('span', 'count', ms.length));
         head.addEventListener('click', () => {
             if (state.collapsed.has(name)) state.collapsed.delete(name); else state.collapsed.add(name);
             sec.classList.toggle('collapsed');
             head.setAttribute('aria-expanded', String(!state.collapsed.has(name)));
         });
-        const cards = el('div', 'cards');
-        ms.forEach((m) => cards.append(cardEl(m)));
+        const cards = el('div', 'rows');
+        ms.forEach((m) => cards.append(rowEl(m)));
         sec.append(head, cards);
         list.append(sec);
     });

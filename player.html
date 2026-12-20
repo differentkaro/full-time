@@ -3,14 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pro Player Pro V6.0 (Ultra-Stealth)</title>
+    <title>Live Board Player</title>
     <link rel="stylesheet" href="player.css">
 </head>
 <body>
     <div id="top-bar">
         <div class="bar-left">
-            <span class="status-dot"></span>
-            <strong>Stealth Active</strong>
+            <strong class="wordmark">Live Board</strong>
         </div>
         <div class="bar-right">
             <button class="btn-outline" id="btn-reload" title="Sync and reload">Reload</button>
@@ -18,7 +17,7 @@
         </div>
     </div>
     <div id="container">
-        <div id="loading"><div class="spinner"></div><div>Initializing Stream Bypass...</div></div>
+        <div id="loading">Loading</div>
         <iframe id="player-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" ></iframe>
     </div>
 
