@@ -1,56 +1,108 @@
 # Iframe Extractor & Player Pro
 
-An ultra-robust tool designed to extract and play video streams with stealth mode and security policy stripping (CORP/COEP/COOP). This extension automatically identifies live event streams and provides a clean, distraction-free player.
+A Chrome side panel that lists live matches from supported streaming sites and opens the stream in a clean, ad-free player tab.
+
+<p>
+  <img src="docs/screenshots/side-panel.png" width="360" alt="Side panel listing matches grouped by league">
+  <img src="docs/screenshots/player.png" width="480" alt="Player tab while the stream loads">
+</p>
+
+## Why
+
+The supported sites are full of ads. Clicking almost anything opens ad tabs or redirects. This extension loads the match page in a hidden, locked tab, extracts the player iframe, and plays it in its own tab, so you never interact with the source page.
 
 ## Features
 
-- **Automatic Stream Detection:** Scans for high-quality stream links and iframes.
-- **Surgical Security Architecture:** Bypasses CORS, CORP, COEP, and COOP restrictions **only** within the context of the player tab.
-- **On-Demand Script Injection:** Extension logic only runs when you explicitly click "Watch", keeping your general browsing private.
-- **Dynamic Header Spoofing:** Spoofs referer and origin headers to bypass domain-level restrictions.
-- **Stealth Mode:** Extracts streams silently without user interaction on the source page.
-- **Custom Player:** Opens streams in a dedicated, optimized player.
+**Side panel**
+- Search, plus All / Live / Next filters with counts
+- Matches grouped by league, with collapsible groups
+- Auto-refresh every 60 seconds while the panel is visible
+- Keyboard accessible
 
-## Security & Privacy (Hardened)
+**Ad protection**
+- The hidden match tab is locked to the site's domains using tab-scoped `declarativeNetRequest` rules
+- Ad tabs and popups opened by the match tab or the player tab are closed automatically
+- `window.open` and off-site `target="_blank"` links are neutralized
+- The player iframe is sandboxed without popups or top-navigation
 
-This extension is built with a **"Surgical Security"** model to provide high functionality without compromising your overall browser safety:
+**Player hosts**
+- Referer and Origin headers are set as the player hosts expect, scoped to extension-owned tabs
 
-- **Isolated Impacts:** Security policy modifications (like stripping CSP or X-Frame-Options) are strictly bound to the **Tab ID** of the player. Your security "shields" remain fully active on every other tab.
-- **Privacy First:** Unlike many extensions that monitor all your traffic, this tool uses **On-Demand Injection**. Detection scripts are only injected into the extraction tab at the moment you request a stream.
-- **Scoped Fault Tolerance:** Request monitoring is limited to known streaming domain patterns, ensuring the extension doesn't "see" your activity on unrelated websites.
-- **Permissions:** The extension requires `<all_urls>` permission technically to apply its surgical header rules to arbitrary third-party stream domains. However, its internal logic ensures this power is only used for the specific stream you are watching.
+**Design**
+- Swiss grid layout with bundled fonts (no network font requests)
 
-## Installation
+<p>
+  <img src="docs/screenshots/side-panel-hover.png" width="360" alt="Side panel with a match row hovered">
+  <img src="docs/screenshots/player-blocked.png" width="480" alt="Player tab showing a blocked-stream message">
+</p>
 
-To add this extension to Google Chrome:
+## Supported sites
 
-1.  **Download/Clone the Repository:** Download this project to your local machine.
-2.  **Open Chrome Extensions Page:** Open Google Chrome and navigate to `chrome://extensions/`.
-3.  **Enable Developer Mode:** Toggle the **Developer mode** switch in the top right corner.
-4.  **Load Unpacked Extension:**
-    - Click the **Load unpacked** button.
-    - Select the folder containing this project (the folder where `manifest.json` is located).
-5.  The extension should now appear in your list of installed extensions and in the extensions toolbar (puzzle icon).
+- livesports088.is
+- 808ball16.com
+- livesports077.com
 
-## How to Use
+Detail pages are served from `www.808ball16.com`. 808ball12.com has been retired and is routed to 808ball16. Mirrors rotate, so this list may need updating.
 
-1.  **Pin the Extension:** For easy access, pin the "Iframe Extractor & Player Pro" to your Chrome toolbar.
-2.  **Open the Side Panel:** Click the extension's toolbar icon to open the side panel (it stays open while you browse). It automatically fetches current and upcoming events, grouped by league, with search, All/Live/Upcoming filters, and auto-refresh every 60 seconds.
-3.  **Syncing:** If you don't see the latest events, click the **Refresh** button (top right) of the side panel.
-4.  **Watch a Stream:**
-    - Locate the event you want to watch.
-    - Click the **Watch Live** or **Watch Stream** button.
-5.  **Extraction Process:**
-    - A new tab will briefly open and handle the stream extraction silently.
-    - Once the stream is successfully identified, the tab will close, and a dedicated player window will open with your stream ready to play.
-6.  **Enjoy:** You can now watch the stream in a clean environment without ads or overlays from the source site.
+## Install
 
-## Technical Notes
+Requires Chrome 116 or later.
 
-This extension utilizes Chrome's `declarativeNetRequest` API and `scripting` API to handle complex header modifications and stream detection in real-time. It is designed for high reliability and follows modern MV3 best practices.
+1. Clone or download this repository.
+2. Open `chrome://extensions/` and enable Developer mode.
+3. Click Load unpacked and select the folder containing `manifest.json`.
+4. Optionally pin the extension to the toolbar.
 
-## Supported Sites
+## Usage
 
-Configured in `SITE_CONFIG` at the top of `background.js`: livesports088.is, 808ball16.com, livesports077.com, 808ball12.com. The list API is queried with the configured `d=afr.<site>` value; the active tab selects the site (default: livesports077.com). Detail pages for livesports077.com and 808ball12.com are served from `www.808ball16.com` (808ball12.com was retired; mirrors rotate, so `detailHost` may need updating). Unknown domains use the default site; there is no auto-discovery.
+1. Click the toolbar icon to open the side panel. It stays open while you browse.
+2. Find a match and click Watch.
+3. A hidden tab extracts the stream, then the player opens in a new tab.
+4. The player may show a slider verification. Complete it yourself.
 
-**Adding a mirror:** add `'<domain>': { d: 'afr.<domain>', detailHost: 'www.<detail domain>' }` to `SITE_CONFIG`, add `*://*.<domain>/*` to `host_permissions` in `manifest.json` (and to the 403 listener list in `background.js`), then reload the extension. New mirrors must be added explicitly (no auto-discovery) because the `d` value and detail host feed request-header rewriting rules, so deriving them from untrusted page content would let a hostile page steer Referer/Origin spoofing.
+Use Reload in the player to re-run extraction, and Close to leave.
+
+## Adding a mirror
+
+Edit `SITE_CONFIG` at the top of `background.js`:
+
+```js
+const SITE_CONFIG = {
+    'example-mirror.com': { d: 'afr.example-mirror.com', detailHost: 'www.808ball16.com' },
+    // ...
+};
+```
+
+Also add `*://*.example-mirror.com/*` to `host_permissions` in `manifest.json` (and to the 403 listener list in `background.js`), then reload the extension.
+
+Mirrors are listed explicitly and are never auto-discovered. The `d` value and detail host feed request-header rewriting rules, so deriving them from untrusted page content would let a hostile page steer Referer/Origin spoofing.
+
+## Security and privacy
+
+- No data collection. Nothing is sent anywhere except the requests needed to list and play matches.
+- Header rewriting and navigation locks are scoped by tab ID to tabs the extension owns. Other tabs are unaffected.
+- Scripts are injected only when you click Watch.
+- Detail hosts, `d` values and player hosts are checked against allowlists before use.
+- The manifest requests `<all_urls>` host access, because player streams are served from rotating third-party domains. The code applies it only to the stream you are watching.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| `manifest.json` | Extension manifest (MV3) |
+| `background.js` | Service worker: site config, list API, tab locking, ad blocking, header rules |
+| `content.js` | Extraction script injected into the hidden match tab |
+| `bypass.js` | Page-level script that neutralizes popups and off-site links |
+| `sidepanel.html/.css/.js` | Side panel UI |
+| `player.html/.css/.js` | Player tab UI |
+| `fonts/` | Bundled Archivo Black and Inter Tight, with license |
+| `icons/` | Extension icons |
+| `docs/screenshots/` | README images |
+
+## Credits and licenses
+
+Fonts: Archivo Black and Inter Tight, licensed under SIL OFL 1.1 (see `fonts/OFL.txt`).
+
+## Disclaimer
+
+For personal use. Respect the terms of the sites involved and your local law.
