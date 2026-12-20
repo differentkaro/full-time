@@ -4,6 +4,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const src = params.get('src');
     const frame = document.getElementById('player-frame');
     const loading = document.getElementById('loading');
+    const loadingTitle = document.getElementById('loading-title');
+    const statusEl = document.getElementById('loading-status');
+    const repairBtn = document.getElementById('btn-repair');
+    const setStatus = (text, isError) => {
+        statusEl.textContent = text;
+        statusEl.hidden = false;
+        loading.classList.toggle('error', !!isError);
+        loadingTitle.textContent = isError ? 'Blocked' : 'Loading';
+    };
     
     // UI Elements
     const btnReload = document.getElementById('btn-reload');
@@ -38,25 +47,23 @@ document.addEventListener('DOMContentLoaded', () => {
         // Cycle 26: Error fallback
         setTimeout(() => {
             if (loading.style.display !== 'none') {
-                loading.innerHTML = 'Still loading... (If blank, check Extension Console for CSP errors)';
+                setStatus('Still loading... (If blank, check Extension Console for CSP errors)');
             }
         }, 5000);
     } else {
-        loading.innerHTML = 'Error: No source parameter provided.';
+        setStatus('Error: No source parameter provided.', true);
     }
 
     // Cycle 19: Listen for 403s from background
     chrome.runtime.onMessage.addListener((message) => {
         if (message.type === 'STREAM_FORBIDDEN') {
             loading.style.display = 'block';
-            loading.innerHTML = `⚠️ Access Blocked (403 Forbidden).<br>Target: ${message.url}<br><button class="btn" id="btn-repair">Force Repair</button>`;
+            setStatus(`Access Blocked (403 Forbidden). Target: ${message.url}`, true);
             frame.style.opacity = '0.3';
-            
-            // Repair button listener
-            setTimeout(() => {
-                const repairBtn = document.getElementById('btn-repair');
-                if (repairBtn) repairBtn.addEventListener('click', () => location.reload());
-            }, 100);
+            if (repairBtn) {
+                repairBtn.hidden = false;
+                repairBtn.onclick = () => location.reload();
+            }
         }
     });
 

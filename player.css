@@ -10,7 +10,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 iframe{border:none;width:100%;height:100%;background:#000;opacity:0;transition:opacity .5s}
 #top-bar{position:absolute;top:0;left:0;right:0;height:44px;padding:0 0 0 12px;z-index:1000;
   display:flex;align-items:stretch;justify-content:space-between;background:var(--paper);color:var(--ink);
-  border-bottom:4px solid var(--ink);opacity:0;transition:opacity .25s}
+  border-bottom:4px solid var(--ink);box-shadow:0 2px 0 var(--signal);opacity:0;transition:opacity .25s}
 #top-bar:hover,#top-bar:focus-within{opacity:1}
 .bar-left,.bar-right{display:flex;align-items:center}
 .bar-right{align-items:stretch}
@@ -21,8 +21,12 @@ iframe{border:none;width:100%;height:100%;background:#000;opacity:0;transition:o
 :focus-visible{outline:2px solid var(--signal);outline-offset:-5px}
 .btn:focus-visible,.btn-outline:focus-visible{outline-color:var(--ink)}
 .btn:hover:focus-visible,.btn-outline:hover:focus-visible{outline-color:var(--signal)}
-#loading{position:absolute;z-index:500;color:var(--paper);font-family:var(--display);font-size:clamp(32px,9vw,72px);line-height:.9;text-transform:uppercase;text-align:center;padding:0 20px;letter-spacing:-.01em}
-#loading::after{content:"";display:inline-block;width:.38em;height:.8em;margin-left:.12em;background:var(--signal);vertical-align:baseline;animation:blink 1s steps(1) infinite}
+#loading{position:absolute;z-index:500;display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center}
+#loading-title{color:var(--paper);font-family:var(--display);font-size:clamp(32px,9vw,72px);line-height:.9;text-transform:uppercase;letter-spacing:-.01em}
+#loading-title::after{content:"";display:inline-block;width:.38em;height:.8em;margin-left:.12em;background:var(--signal);vertical-align:baseline;animation:blink 1s steps(1) infinite}
+#loading-status{margin-top:20px;max-width:36ch;font-family:var(--text);font-weight:800;font-size:13px;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:var(--paper);background:#000;overflow-wrap:anywhere}
+#loading.error #loading-status{border-left:6px solid var(--danger);padding-left:12px;text-align:left}
 #loading .btn{font-size:12px;height:44px;margin-top:16px;border:2px solid var(--paper)}
+#loading [hidden]{display:none}
 @keyframes blink{50%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#loading::after{animation:none}iframe,#top-bar{transition:none}}
+@media (prefers-reduced-motion:reduce){#loading-title::after{animation:none}iframe,#top-bar{transition:none}}
