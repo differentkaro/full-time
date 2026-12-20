@@ -87,6 +87,17 @@ button:disabled{cursor:progress}
 .row:hover .logo,.row:focus-within .logo{background:var(--paper)}
 .row.is-live:hover .score,.row.is-live:focus-within .score{color:var(--signal)}
 
+/* finished */
+.row.is-ft{color:var(--mute)}
+.row.is-ft .score{color:var(--mute)}
+.row.is-ft .team-name{font-weight:500}
+.row.is-ft:hover .meta,.row.is-ft:focus-within .meta{color:var(--mute)}
+.league.ft .league-head{color:var(--mute)}
+.league.ft .league-head:hover{color:var(--paper)}
+.notice{display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-bottom:var(--rule)}
+.notice strong{font-family:var(--display);font-weight:400;font-size:18px;text-transform:uppercase;letter-spacing:0}
+.notice span{font-size:13px;color:var(--mute)}
+
 /* skeleton */
 .skeleton{height:96px;border-bottom:var(--rule);background:repeating-linear-gradient(135deg,#EDEDED 0 8px,#FFFFFF 8px 16px);background-size:auto;position:relative}
 .skeleton::after{content:"";position:absolute;top:0;bottom:0;right:0;width:var(--side);border-left:var(--rule);background:#fff}

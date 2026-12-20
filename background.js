@@ -193,27 +193,37 @@ async function fetchMatchList() {
         const dParam = encodeURIComponent(ALLOWED_D_VALUES.has(site.d) ? site.d : siteFromKey(DEFAULT_SITE_KEY).d);
         const timestamp = Date.now();
         
-        // Cycle 115: Triple-Fetch Strategy (Adding getFocusMatch)
-        // This captures missing games (like Barcelona) from the 'Featured' endpoints
+        // Fetch all feeds in parallel; matchList endpoint is retired (404)
         const urls = [
             `https://dapiab.aifvfjuf56juh.cfd/api/merge/schedules?d=${dParam}&_t=${timestamp}`,
-            `https://dapiab.aifvfjuf56juh.cfd/api/merge/matchList?d=${dParam}&_t=${timestamp}`,
             `https://cfapi.aifvfjuf56juh.cfd/api/getFocusMatch?category=-1&_t=${timestamp}`
         ];
 
-        const results = await Promise.all(urls.map(url => fetch(url).then(r => r.json()).catch(() => ({ matchList: [] }))));
-        
+        const results = await Promise.all(urls.map(async (url) => {
+            try {
+                const r = await fetch(url);
+                if (!r.ok) return null;
+                const res = await r.json();
+                const list = Array.isArray(res) ? res : (res && (res.matchList || res.data?.matchList)) || [];
+                return Array.isArray(list) ? list : [];
+            } catch (e) {
+                return null;
+            }
+        }));
+
+        if (results.every(r => r === null)) {
+            return { success: false, error: "Couldn't reach the match feed. Try again." };
+        }
+
         // Merge and de-duplicate
         const matchMap = new Map();
-        results.forEach(res => {
-            const list = res.matchList || res.data?.matchList || res.focusList || res.data?.focusList || [];
-            list.forEach(m => {
-                if (!matchMap.has(m.matchId)) {
-                    matchMap.set(m.matchId, { ...m, _detailHost: site.detailHost });
-                }
+        results.forEach(list => {
+            (list || []).forEach(m => {
+                if (!m || matchMap.has(m.matchId)) return;
+                matchMap.set(m.matchId, { ...m, leagueEn: m.leagueEn || m.leagueName, _detailHost: site.detailHost });
             });
         });
-        
+
         const finalMatches = Array.from(matchMap.values());
         return { success: true, matches: finalMatches, site: site.detailHost };
     } catch (e) {

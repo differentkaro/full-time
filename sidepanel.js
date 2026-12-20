@@ -24,6 +24,9 @@ function el(tag, cls, text) {
 
 const isLive = (m) => m.state >= 1 && m.state <= 3;
 const isUpcoming = (m) => m.state === 0;
+const isFinished = (m) => m.state === -1;
+const FT_NAME = 'Earlier today';
+const FT_WINDOW_MS = 24 * 3600 * 1000;
 
 function parseTime(m) {
     const t = m.matchTime_t;
@@ -107,12 +110,15 @@ const PHASE = { 1: '1H', 2: 'HT', 3: '2H' };
 
 function rowEl(m) {
     const live = isLive(m);
+    const fin = isFinished(m);
     const d = parseTime(m);
-    const row = el('article', 'row' + (live ? ' is-live' : ''));
+    const row = el('article', 'row' + (live ? ' is-live' : '') + (fin ? ' is-ft' : ''));
     const main = el('div', 'row-main');
     const meta = el('div', 'meta');
     if (live) {
         meta.append(el('span', 'hl', 'LIVE ' + (PHASE[m.state] || '')));
+    } else if (fin) {
+        meta.textContent = 'FT';
     } else if (d) {
         meta.textContent = formatKickoff(d).day;
     } else {
@@ -127,10 +133,11 @@ function rowEl(m) {
     btn.setAttribute('aria-label', `Watch ${m.homeName || ''} vs ${m.awayName || ''}`);
     if ('hasChannel' in m && !m.hasChannel) btn.title = 'No channel flag from API (stream may still be available)';
     btn.addEventListener('click', () => watch(m, btn));
-    main.append(meta, teams, btn);
+    main.append(meta, teams);
+    if (!fin) main.append(btn);
 
     const side = el('div', 'row-side');
-    if (live) {
+    if (live || fin) {
         const sc = el('div', 'score');
         sc.setAttribute('aria-label', `Score ${m.homeScore ?? 0} to ${m.awayScore ?? 0}`);
         sc.append(el('span', '', m.homeScore ?? 0), el('span', '', m.awayScore ?? 0));
@@ -187,20 +194,17 @@ function render() {
         return;
     }
     const items = filtered();
+    const active = items.filter((m) => !isFinished(m));
+    const done = items.filter(isFinished);
+    const hasActive = base.some((m) => !isFinished(m));
     if (items.length === 0) {
         const searching = state.query.trim();
         list.append(stateBox('o', searching ? 'No results' : 'No matches',
             searching ? 'Try a different team or league.' : 'Check back soon or refresh.', !searching));
         return;
     }
-    const groups = new Map();
-    items.forEach((m) => {
-        const k = m.leagueEn || 'Other';
-        if (!groups.has(k)) groups.set(k, []);
-        groups.get(k).push(m);
-    });
-    groups.forEach((ms, name) => {
-        const sec = el('section', 'league' + (state.collapsed.has(name) ? ' collapsed' : ''));
+    const addSection = (name, ms, cls) => {
+        const sec = el('section', 'league' + (cls ? ' ' + cls : '') + (state.collapsed.has(name) ? ' collapsed' : ''));
         const head = el('button', 'league-head');
         head.type = 'button';
         head.setAttribute('aria-expanded', String(!state.collapsed.has(name)));
@@ -215,7 +219,26 @@ function render() {
         ms.forEach((m) => cards.append(rowEl(m)));
         sec.append(head, cards);
         list.append(sec);
+    };
+    const groups = new Map();
+    active.forEach((m) => {
+        const k = m.leagueEn || 'Other';
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(m);
     });
+    if (!hasActive && !state.query.trim() && done.length) {
+        const n = el('div', 'notice');
+        n.append(el('strong', '', 'Nothing live right now'), el('span', '', 'Check back closer to kick-off.'));
+        list.append(n);
+    }
+    groups.forEach((ms, name) => addSection(name, ms));
+    if (done.length) {
+        if (!state.ftInit) {
+            state.ftInit = true;
+            if (hasActive) state.collapsed.add(FT_NAME);
+        }
+        addSection(FT_NAME, done, 'ft');
+    }
 }
 
 async function refresh(showSkeleton) {
@@ -228,7 +251,13 @@ async function refresh(showSkeleton) {
         const res = await chrome.runtime.sendMessage({ type: 'GET_MATCH_LIST' });
         if (res && res.success) {
             // States 0-3 only: 0 upcoming, 1-3 live/ongoing
-            state.matches = (res.matches || []).filter((m) => m.state >= 0 && m.state <= 3);
+            const now = Date.now();
+            state.matches = (res.matches || []).filter((m) => {
+                if (m.state >= 0 && m.state <= 3) return true;
+                if (m.state !== -1) return false;
+                const d = parseTime(m);
+                return !d || (now - d.getTime() <= FT_WINDOW_MS && d.getTime() <= now + 3600000);
+            });
             state.site = res.site || null;
         } else {
             state.error = (res && res.error) || 'The match list came back empty.';
