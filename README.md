@@ -51,6 +51,6 @@ This extension utilizes Chrome's `declarativeNetRequest` API and `scripting` API
 
 ## Supported Sites
 
-Configured in `SITE_CONFIG` at the top of `background.js`: livesports088.is, 808ball16.com, livesports077.com, 808ball12.com. The list API is queried with `d=afr.<site>`; the active tab selects the site (default: livesports077.com). On an unknown mirror whose page contains `/football/` links, the extension derives `d` as `afr.<registrable domain>` and takes the detail host from the first such link.
+Configured in `SITE_CONFIG` at the top of `background.js`: livesports088.is, 808ball16.com, livesports077.com, 808ball12.com. The list API is queried with the configured `d=afr.<site>` value; the active tab selects the site (default: livesports077.com). Unknown domains use the default site; there is no auto-discovery.
 
-**Adding a mirror:** add `'<domain>': { d: 'afr.<domain>', detailHost: 'www.<detail domain>' }` to `SITE_CONFIG`, add `*://*.<domain>/*` to `host_permissions` in `manifest.json` (and to the 403 listener list in `background.js`), then reload the extension.
+**Adding a mirror:** add `'<domain>': { d: 'afr.<domain>', detailHost: 'www.<detail domain>' }` to `SITE_CONFIG`, add `*://*.<domain>/*` to `host_permissions` in `manifest.json` (and to the 403 listener list in `background.js`), then reload the extension. New mirrors must be added explicitly (no auto-discovery) because the `d` value and detail host feed request-header rewriting rules, so deriving them from untrusted page content would let a hostile page steer Referer/Origin spoofing.

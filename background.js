@@ -7,7 +7,7 @@ let ruleIdCounter = 3000;
 //   d          - value of the `d=` query param sent to the list API
 //   detailHost - host that serves /football/{id}-{teamLink}.html detail pages
 // To add a mirror: add an entry here and its host to manifest host_permissions.
-// Unknown mirrors fall back to a generic derivation (see resolveSite).
+// No auto-discovery: unknown domains use DEFAULT_SITE_KEY (see resolveSite).
 // ---------------------------------------------------------------------------
 const SITE_CONFIG = {
     'livesports088.is':  { d: 'afr.livesports088.is',  detailHost: 'www.808ball16.com' },
@@ -16,6 +16,29 @@ const SITE_CONFIG = {
     '808ball12.com':     { d: 'afr.livesports077.com', detailHost: 'www.808ball12.com' }
 };
 const DEFAULT_SITE_KEY = 'livesports077.com';
+
+// Allowlists derived only from the static config / known player infrastructure.
+const ALLOWED_DETAIL_HOSTS = new Set(Object.values(SITE_CONFIG).map(c => c.detailHost.toLowerCase()));
+const ALLOWED_D_VALUES = new Set(Object.values(SITE_CONFIG).map(c => c.d));
+const PLAYER_DOMAINS = ['playaindg12.xyz', 'aifvfjuf56juh.cfd'];
+// Player hosts on rotating domains are accepted by TLD (matches the 403 listener patterns).
+const PLAYER_TLDS = ['.shop', '.xyz', '.cfd', '.stream', '.live'];
+
+function isAllowedPlayerSrc(src) {
+    try {
+        const u = new URL(src);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+        const h = u.hostname.toLowerCase();
+        return PLAYER_DOMAINS.some(d => h === d || h.endsWith('.' + d)) ||
+               PLAYER_TLDS.some(t => h.endsWith(t));
+    } catch (e) { return false; }
+}
+
+// Returns a detail host guaranteed to be in the allowlist.
+function safeDetailHost(host) {
+    const h = typeof host === 'string' ? host.toLowerCase() : '';
+    return ALLOWED_DETAIL_HOSTS.has(h) ? h : siteFromKey(DEFAULT_SITE_KEY).detailHost;
+}
 
 // Approximation of the registrable domain (handles co.uk-style suffixes).
 function registrableDomain(hostname) {
@@ -40,30 +63,13 @@ async function resolveSite() {
             const host = new URL(tab.url).hostname;
             const key = registrableDomain(host);
             if (SITE_CONFIG[key]) return siteFromKey(key);
-
-            // Generic fallback for unknown mirrors: only if the page looks like one
-            // (has /football/ detail links). Discover the detail host from the first link.
-            try {
-                const [res] = await chrome.scripting.executeScript({
-                    target: { tabId: tab.id },
-                    func: () => {
-                        const a = document.querySelector('a[href*="/football/"]');
-                        return a ? a.href : null;
-                    }
-                });
-                if (res && res.result) {
-                    let detailHost = 'www.' + key;
-                    try { detailHost = new URL(res.result).hostname; } catch (e) {}
-                    return { key, d: 'afr.' + key, detailHost };
-                }
-            } catch (e) { /* page not scriptable */ }
         }
     } catch (e) { /* fall through to default */ }
     return siteFromKey(DEFAULT_SITE_KEY);
 }
 
 function detailOriginFor(site) {
-    return `https://${site.detailHost}`;
+    return `https://${safeDetailHost(site.detailHost)}`;
 }
 
 // Cycle 11: WebRTC IP Leak Protection intentionally removed.
@@ -73,7 +79,10 @@ function detailOriginFor(site) {
 
 // Cycle 125: AGGRESSIVE GLOBAL CDN SHIELD
 async function setupGlobalRules(detailOrigin) {
-    detailOrigin = detailOrigin || detailOriginFor(siteFromKey(DEFAULT_SITE_KEY));
+    // Only allowlisted detail origins may feed the Referer/Origin rule
+    let host = '';
+    try { host = new URL(detailOrigin).hostname; } catch (e) {}
+    detailOrigin = `https://${safeDetailHost(host)}`;
     const rules = [
         {
             id: 100,
@@ -118,7 +127,7 @@ setupGlobalRules();
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'OPEN_PLAYER') {
         const { src, origin } = message;
-        handleOpenPlayer(src, origin);
+        if (isAllowedPlayerSrc(src)) handleOpenPlayer(src, origin).catch(() => {});
     } else if (message.type === 'CHECK_DNR_READY') {
         // Cycle 27 Handshake
         chrome.declarativeNetRequest.getSessionRules().then(rules => {
@@ -140,7 +149,7 @@ async function fetchMatchList() {
         const site = await resolveSite();
         // Point the static CDN Referer/Origin rule at this site's detail-page origin
         await setupGlobalRules(detailOriginFor(site)).catch(() => {});
-        const dParam = encodeURIComponent(site.d);
+        const dParam = encodeURIComponent(ALLOWED_D_VALUES.has(site.d) ? site.d : siteFromKey(DEFAULT_SITE_KEY).d);
         const timestamp = Date.now();
         
         // Cycle 115: Triple-Fetch Strategy (Adding getFocusMatch)
@@ -174,7 +183,7 @@ async function fetchMatchList() {
 
 async function handlePlayMatch(match) {
     try {
-        const detailHost = match._detailHost || siteFromKey(DEFAULT_SITE_KEY).detailHost;
+        const detailHost = safeDetailHost(match && match._detailHost);
         const detailUrl = `https://${detailHost}/football/${match.matchId}-${match.teamLink}.html`;
         await setupGlobalRules(`https://${detailHost}`).catch(() => {});
         
@@ -246,6 +255,11 @@ async function handlePlayMatch(match) {
                     chrome.runtime.onMessage.removeListener(listener);
                     chrome.tabs.onUpdated.removeListener(overlayListener);
                     
+                    if (!isAllowedPlayerSrc(message.src)) {
+                        chrome.tabs.remove(tab.id).catch(() => {});
+                        resolve({ success: false, error: 'Player source not on a known player domain' });
+                        return;
+                    }
                     try {
                         // Open player first
                         await handleOpenPlayer(message.src, detailUrl);
@@ -267,6 +281,13 @@ async function handlePlayMatch(match) {
 }
 
 async function handleOpenPlayer(src, origin) {
+    if (!isAllowedPlayerSrc(src)) throw new Error('Player source not on a known player domain');
+    // Referer/Origin may only be an allowlisted detail origin
+    let originHost = '';
+    try { originHost = new URL(origin).hostname; } catch (e) {}
+    if (!ALLOWED_DETAIL_HOSTS.has(originHost.toLowerCase())) {
+        origin = `https://${safeDetailHost(originHost)}/`;
+    }
     const mainRuleId = ruleIdCounter++;
     const responseRuleId = ruleIdCounter++;
     
@@ -377,7 +398,7 @@ async function handleOpenPlayer(src, origin) {
             },
             condition: {
                 tabIds: [tabId],
-                requestDomains: ['playaindg12.xyz', 'aifvfjuf56juh.cfd'],
+                requestDomains: [...new Set([...PLAYER_DOMAINS, urlObj.hostname])],
                 resourceTypes: ['sub_frame', 'xmlhttprequest', 'media']
             }
         }
