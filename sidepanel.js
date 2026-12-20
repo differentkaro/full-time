@@ -140,7 +140,9 @@ function rowEl(m) {
     if (live || fin) {
         const sc = el('div', 'score');
         sc.setAttribute('aria-label', `Score ${m.homeScore ?? 0} to ${m.awayScore ?? 0}`);
-        sc.append(el('span', '', m.homeScore ?? 0), el('span', '', m.awayScore ?? 0));
+        const hs = m.homeScore ?? 0, as = m.awayScore ?? 0;
+        if (String(hs).length > 1 || String(as).length > 1) sc.classList.add('wide');
+        sc.append(el('span', '', hs), el('span', 'sep', '-'), el('span', '', as));
         side.append(sc);
     } else {
         side.append(el('div', 'kick', d ? formatKickoff(d).hm : 'TBD'));

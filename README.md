@@ -16,6 +16,7 @@ The supported sites are full of ads. Clicking almost anything opens ad tabs or r
 **Side panel**
 - Search, plus All / Live / Next filters with counts
 - Matches grouped by league, with collapsible groups
+- Finished results from the last 24 hours under a collapsed "Earlier today" group, and a clear offline/error state with Retry when the feed is unreachable
 - Auto-refresh every 60 seconds while the panel is visible
 - Keyboard accessible
 

@@ -70,7 +70,9 @@ button:disabled{cursor:progress}
 .avatar{display:flex;align-items:center;justify-content:center;font-family:var(--text);font-weight:800;font-size:8px;letter-spacing:0;line-height:1;color:var(--ink);border-color:var(--ink)}
 .logo{border-color:var(--ink)}
 .team-name{font-weight:800;font-size:15px;line-height:1.15;letter-spacing:-.005em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.score{font-family:var(--display);font-size:var(--score);line-height:1;white-space:pre;letter-spacing:0;display:flex;gap:.18em}
+.score{font-family:var(--display);font-size:var(--score);line-height:1;white-space:pre;letter-spacing:0;display:flex;align-items:center;gap:.12em}
+.score.wide{font-size:calc(var(--score)*.72)}
+.score .sep{font-size:.6em;line-height:1}
 .kick{font-weight:800;font-size:16px;color:var(--mute);letter-spacing:.02em;text-align:center;line-height:1.1}
 .kick small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;margin-bottom:2px}
 .watch{align-self:flex-end;margin-top:2px;padding:4px 0 4px 8px;font-weight:800;font-size:11px;letter-spacing:.14em;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;border-bottom:2px solid transparent}
