@@ -48,3 +48,9 @@ To add this extension to Google Chrome:
 ## Technical Notes
 
 This extension utilizes Chrome's `declarativeNetRequest` API and `scripting` API to handle complex header modifications and stream detection in real-time. It is designed for high reliability and follows modern MV3 best practices.
+
+## Supported Sites
+
+Configured in `SITE_CONFIG` at the top of `background.js`: livesports088.is, 808ball16.com, livesports077.com, 808ball12.com. The list API is queried with `d=afr.<site>`; the active tab selects the site (default: livesports077.com). On an unknown mirror whose page contains `/football/` links, the extension derives `d` as `afr.<registrable domain>` and takes the detail host from the first such link.
+
+**Adding a mirror:** add `'<domain>': { d: 'afr.<domain>', detailHost: 'www.<detail domain>' }` to `SITE_CONFIG`, add `*://*.<domain>/*` to `host_permissions` in `manifest.json` (and to the 403 listener list in `background.js`), then reload the extension.

@@ -2,13 +2,78 @@
 
 let ruleIdCounter = 3000;
 
+// ---------------------------------------------------------------------------
+// SITE_CONFIG: one entry per white-label mirror (keyed by registrable domain).
+//   d          - value of the `d=` query param sent to the list API
+//   detailHost - host that serves /football/{id}-{teamLink}.html detail pages
+// To add a mirror: add an entry here and its host to manifest host_permissions.
+// Unknown mirrors fall back to a generic derivation (see resolveSite).
+// ---------------------------------------------------------------------------
+const SITE_CONFIG = {
+    'livesports088.is':  { d: 'afr.livesports088.is',  detailHost: 'www.808ball16.com' },
+    '808ball16.com':     { d: 'afr.808ball16.com',     detailHost: 'www.808ball16.com' },
+    'livesports077.com': { d: 'afr.livesports077.com', detailHost: 'www.808ball12.com' },
+    '808ball12.com':     { d: 'afr.livesports077.com', detailHost: 'www.808ball12.com' }
+};
+const DEFAULT_SITE_KEY = 'livesports077.com';
+
+// Approximation of the registrable domain (handles co.uk-style suffixes).
+function registrableDomain(hostname) {
+    const parts = hostname.toLowerCase().split('.').filter(Boolean);
+    if (parts.length <= 2) return parts.join('.');
+    const tld = parts[parts.length - 1];
+    const sld = parts[parts.length - 2];
+    const take = (tld.length === 2 && ['co', 'com', 'org', 'net', 'gov', 'ac'].includes(sld)) ? 3 : 2;
+    return parts.slice(-take).join('.');
+}
+
+function siteFromKey(key) {
+    const c = SITE_CONFIG[key];
+    return { key, d: c.d, detailHost: c.detailHost };
+}
+
+// Resolve which site the list/detail requests should target, based on the active tab.
+async function resolveSite() {
+    try {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (tab && tab.url && /^https?:/i.test(tab.url)) {
+            const host = new URL(tab.url).hostname;
+            const key = registrableDomain(host);
+            if (SITE_CONFIG[key]) return siteFromKey(key);
+
+            // Generic fallback for unknown mirrors: only if the page looks like one
+            // (has /football/ detail links). Discover the detail host from the first link.
+            try {
+                const [res] = await chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    func: () => {
+                        const a = document.querySelector('a[href*="/football/"]');
+                        return a ? a.href : null;
+                    }
+                });
+                if (res && res.result) {
+                    let detailHost = 'www.' + key;
+                    try { detailHost = new URL(res.result).hostname; } catch (e) {}
+                    return { key, d: 'afr.' + key, detailHost };
+                }
+            } catch (e) { /* page not scriptable */ }
+        }
+    } catch (e) { /* fall through to default */ }
+    return siteFromKey(DEFAULT_SITE_KEY);
+}
+
+function detailOriginFor(site) {
+    return `https://${site.detailHost}`;
+}
+
 // Cycle 11: WebRTC IP Leak Protection intentionally removed.
 // Setting 'disable_non_proxied_udp' blocked UDP-based WebRTC calls,
 // which caused Google Meet and similar apps to report no mic/speaker found.
 // Request-header DNR rules already handle the anonymisation we need.
 
 // Cycle 125: AGGRESSIVE GLOBAL CDN SHIELD
-async function setupGlobalRules() {
+async function setupGlobalRules(detailOrigin) {
+    detailOrigin = detailOrigin || detailOriginFor(siteFromKey(DEFAULT_SITE_KEY));
     const rules = [
         {
             id: 100,
@@ -16,8 +81,8 @@ async function setupGlobalRules() {
             action: {
                 type: 'modifyHeaders',
                 requestHeaders: [
-                    { header: 'Referer', operation: 'set', value: 'https://www.808ball12.com/' },
-                    { header: 'Origin', operation: 'set', value: 'https://www.808ball12.com' },
+                    { header: 'Referer', operation: 'set', value: detailOrigin + '/' },
+                    { header: 'Origin', operation: 'set', value: detailOrigin },
                     { header: 'Sec-Fetch-Site', operation: 'set', value: 'same-origin' }
                 ]
             },
@@ -72,13 +137,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function fetchMatchList() {
     try {
+        const site = await resolveSite();
+        // Point the static CDN Referer/Origin rule at this site's detail-page origin
+        await setupGlobalRules(detailOriginFor(site)).catch(() => {});
+        const dParam = encodeURIComponent(site.d);
         const timestamp = Date.now();
         
         // Cycle 115: Triple-Fetch Strategy (Adding getFocusMatch)
         // This captures missing games (like Barcelona) from the 'Featured' endpoints
         const urls = [
-            `https://dapiab.aifvfjuf56juh.cfd/api/merge/schedules?d=afr.livesports077.com&_t=${timestamp}`,
-            `https://dapiab.aifvfjuf56juh.cfd/api/merge/matchList?d=afr.livesports077.com&_t=${timestamp}`,
+            `https://dapiab.aifvfjuf56juh.cfd/api/merge/schedules?d=${dParam}&_t=${timestamp}`,
+            `https://dapiab.aifvfjuf56juh.cfd/api/merge/matchList?d=${dParam}&_t=${timestamp}`,
             `https://cfapi.aifvfjuf56juh.cfd/api/getFocusMatch?category=-1&_t=${timestamp}`
         ];
 
@@ -90,7 +159,7 @@ async function fetchMatchList() {
             const list = res.matchList || res.data?.matchList || res.focusList || res.data?.focusList || [];
             list.forEach(m => {
                 if (!matchMap.has(m.matchId)) {
-                    matchMap.set(m.matchId, m);
+                    matchMap.set(m.matchId, { ...m, _detailHost: site.detailHost });
                 }
             });
         });
@@ -105,7 +174,9 @@ async function fetchMatchList() {
 
 async function handlePlayMatch(match) {
     try {
-        const detailUrl = `https://www.808ball12.com/football/${match.matchId}-${match.teamLink}.html`;
+        const detailHost = match._detailHost || siteFromKey(DEFAULT_SITE_KEY).detailHost;
+        const detailUrl = `https://${detailHost}/football/${match.matchId}-${match.teamLink}.html`;
+        await setupGlobalRules(`https://${detailHost}`).catch(() => {});
         
         // Cycle 88: SILENT RESOLVER (Invisible Tab Method)
         const tab = await chrome.tabs.create({ 
@@ -208,6 +279,8 @@ async function handleOpenPlayer(src, origin) {
     const tabId = tab.id;
 
     const urlObj = new URL(src);
+    let originOnly = origin;
+    try { originOnly = new URL(origin).origin; } catch (e) {}
     const domainPattern = `${urlObj.protocol}//${urlObj.hostname}/*`;
 
     // Cycle 39: Dynamic Cookie Forwarding
@@ -228,7 +301,7 @@ async function handleOpenPlayer(src, origin) {
                 type: 'modifyHeaders',
                 requestHeaders: [
                     { header: 'Referer', operation: 'set', value: origin },
-                    { header: 'Origin', operation: 'set', value: origin },
+                    { header: 'Origin', operation: 'set', value: originOnly },
                     { header: 'X-Requested-With', operation: 'set', value: 'XMLHttpRequest' },
                     { header: 'Sec-CH-UA', operation: 'set', value: '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"' },
                     { header: 'Sec-CH-UA-Mobile', operation: 'set', value: '?0' },
@@ -287,6 +360,26 @@ async function handleOpenPlayer(src, origin) {
                 urlFilter: domainPattern,
                 resourceTypes: ['sub_frame', 'xmlhttprequest', 'media']
             }
+        },
+        {
+            // Player hosts rotate subdomains; cover the whole player domain + API CDN for this tab only
+            id: ruleIdCounter++,
+            priority: 1,
+            action: {
+                type: 'modifyHeaders',
+                responseHeaders: [
+                    { header: 'X-Frame-Options', operation: 'remove' },
+                    { header: 'Content-Security-Policy', operation: 'remove' },
+                    { header: 'Cross-Origin-Resource-Policy', operation: 'remove' },
+                    { header: 'Cross-Origin-Embedder-Policy', operation: 'remove' },
+                    { header: 'Access-Control-Allow-Origin', operation: 'set', value: '*' }
+                ]
+            },
+            condition: {
+                tabIds: [tabId],
+                requestDomains: ['playaindg12.xyz', 'aifvfjuf56juh.cfd'],
+                resourceTypes: ['sub_frame', 'xmlhttprequest', 'media']
+            }
         }
     ];
 
@@ -333,7 +426,9 @@ if (chrome.webRequest && chrome.webRequest.onHeadersReceived) {
                 "*://*.xyz/*", 
                 "*://*.cfd/*",
                 "*://*.stream/*",
-                "*://*.live/*"
+                "*://*.live/*",
+                "*://*.livesports088.is/*",
+                "*://*.808ball16.com/*"
             ] 
         }
     );

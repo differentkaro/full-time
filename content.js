@@ -5,13 +5,27 @@ function getCookies() {
     return document.cookie;
 }
 
+function isPlayerSrc(src, iframe) {
+    return src.includes('.shop') || src.includes('.xyz') || src.includes('live.html') ||
+        src.includes('_pa=') || (iframe && iframe.id === 'iframe-el-id');
+}
+
+// Collect iframes from a root, recursing into open shadow roots.
+function collectIframes(root, out = []) {
+    root.querySelectorAll('iframe').forEach(f => out.push(f));
+    root.querySelectorAll('*').forEach(el => {
+        if (el.shadowRoot) collectIframes(el.shadowRoot, out);
+    });
+    return out;
+}
+
 function scanForStreams() {
     const findings = [];
     
-    // 1. Standard Iframe check
-    document.querySelectorAll('iframe').forEach(iframe => {
-        const src = iframe.src;
-        if (src && (src.includes('.shop') || src.includes('.xyz') || src.includes('live.html') || iframe.id === 'iframe-el-id')) {
+    // 1. Iframe check (light DOM + open shadow roots, src or data-src)
+    collectIframes(document).forEach(iframe => {
+        const src = iframe.src || iframe.getAttribute('data-src') || '';
+        if (src && isPlayerSrc(src, iframe)) {
             findings.push({
                 src,
                 type: 'iframe',
@@ -94,6 +108,19 @@ window.addEventListener('IFRAME_EXTRACTOR_URL_DETECTED', (event) => {
 scanForStreams();
 setInterval(scanForStreams, 10000);
 
+// Debounced observer for dynamically created iframes (src may be set late)
+let scanTimer = null;
+const domObserver = new MutationObserver(() => {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(scanForStreams, 300);
+});
+domObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['src', 'data-src']
+});
+
 // Injection
 if (window.top !== window.self) {
     const s = document.createElement('script');
@@ -107,7 +134,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'GET_IFRAMES') {
         scanForStreams(); // Refresh before responding
         sendResponse({
-            streams: Array.from(document.querySelectorAll('iframe')).map(i => ({ src: i.src, id: i.id })),
+            streams: collectIframes(document).map(i => ({ src: i.src, id: i.id })),
             origin: window.location.origin
         });
     }
