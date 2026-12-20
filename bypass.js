@@ -1,5 +1,7 @@
 // bypass.js - V9.0 Definitive Behavioral Bypasses
 (function() {
+    if (window.__ifxBypassLoaded) return; // already injected
+    try { Object.defineProperty(window, '__ifxBypassLoaded', { value: true, configurable: true }); } catch (e) { window.__ifxBypassLoaded = true; }
     // Cycle 46/57: Synchronous Structural Masking
     try {
         if (window.location.protocol === 'chrome-extension:') {

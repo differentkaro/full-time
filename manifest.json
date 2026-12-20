@@ -14,7 +14,8 @@
     "webNavigation",
     "webRequest",
     "privacy",
-    "declarativeNetRequestFeedback"
+    "declarativeNetRequestFeedback",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -32,17 +33,26 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
-    }
+    },
+    "default_title": "Iframe Extractor"
   },
   "web_accessible_resources": [
     {
-      "resources": ["player.html", "bypass.js"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "player.html",
+        "bypass.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
-  ]
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "minimum_chrome_version": "116"
 }

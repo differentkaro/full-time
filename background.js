@@ -124,6 +124,14 @@ async function setupGlobalRules(detailOrigin) {
 }
 setupGlobalRules();
 
+function enableSidePanelOnActionClick() {
+    try {
+        chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(e => console.warn('sidePanel behavior failed', e));
+    } catch (e) { console.warn('sidePanel unavailable', e); }
+}
+enableSidePanelOnActionClick();
+chrome.runtime.onInstalled.addListener(enableSidePanelOnActionClick);
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'OPEN_PLAYER') {
         const { src, origin } = message;
@@ -133,13 +141,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.declarativeNetRequest.getSessionRules().then(rules => {
             const isReady = rules.some(r => r.id >= 3000);
             sendResponse({ ready: isReady });
-        });
+        }).catch(() => sendResponse({ ready: false }));
         return true; 
     } else if (message.type === 'GET_MATCH_LIST') {
-        fetchMatchList().then(sendResponse);
+        fetchMatchList().then(sendResponse, (e) => sendResponse({ success: false, error: String(e && e.message || e) }));
         return true;
     } else if (message.type === 'PLAY_MATCH') {
-        handlePlayMatch(message.match).then(sendResponse);
+        handlePlayMatch(message.match).then(sendResponse, (e) => sendResponse({ success: false, error: String(e && e.message || e) }));
         return true;
     }
 });
@@ -174,7 +182,7 @@ async function fetchMatchList() {
         });
         
         const finalMatches = Array.from(matchMap.values());
-        return { success: true, matches: finalMatches };
+        return { success: true, matches: finalMatches, site: site.detailHost };
     } catch (e) {
         console.error("Match Fetch Failed:", e);
         return { success: false, error: e.message };
@@ -238,42 +246,52 @@ async function handlePlayMatch(match) {
         
         return new Promise((resolve) => {
             let isResolved = false;
-            const timeoutId = setTimeout(() => {
+            let timeoutId = null;
+            const cleanup = () => {
+                clearTimeout(timeoutId);
+                chrome.runtime.onMessage.removeListener(listener);
+                chrome.tabs.onUpdated.removeListener(overlayListener);
+                chrome.tabs.onRemoved.removeListener(removedListener);
+            };
+            const finish = (result, closeTab) => {
                 if (isResolved) return;
                 isResolved = true;
-                chrome.tabs.onUpdated.removeListener(overlayListener);
-                chrome.tabs.remove(tab.id).catch(() => {});
-                resolve({ success: false, error: 'Extraction timed out' });
-            }, 20000);
+                cleanup();
+                if (closeTab) chrome.tabs.remove(tab.id).catch(() => {});
+                resolve(result);
+            };
 
-            const listener = async (message, sender) => {
-                if (sender.tab && sender.tab.id === tab.id && message.type === 'IFRAME_DETECTED') {
-                    if (isResolved) return;
+            // Non-async: never answers messages itself (no sendResponse), so it cannot win the response race.
+            const listener = (message, sender) => {
+                if (isResolved) return false;
+                if (sender.tab && sender.tab.id === tab.id && message && message.type === 'IFRAME_DETECTED') {
                     isResolved = true;
+                    cleanup();
 
-                    clearTimeout(timeoutId);
-                    chrome.runtime.onMessage.removeListener(listener);
-                    chrome.tabs.onUpdated.removeListener(overlayListener);
-                    
                     if (!isAllowedPlayerSrc(message.src)) {
                         chrome.tabs.remove(tab.id).catch(() => {});
                         resolve({ success: false, error: 'Player source not on a known player domain' });
-                        return;
+                        return false;
                     }
-                    try {
-                        // Open player first
-                        await handleOpenPlayer(message.src, detailUrl);
-                        // Then cleanup
-                        await chrome.tabs.remove(tab.id).catch(() => {});
-                        resolve({ success: true });
-                    } catch (err) {
-                        console.error("Critical: Player launch failed", err);
-                        chrome.tabs.remove(tab.id).catch(() => {});
-                        resolve({ success: false, error: err.message });
-                    }
+                    // Open player first, then cleanup
+                    handleOpenPlayer(message.src, detailUrl)
+                        .then(() => chrome.tabs.remove(tab.id).catch(() => {}))
+                        .then(() => resolve({ success: true }))
+                        .catch((err) => {
+                            console.error("Critical: Player launch failed", err);
+                            chrome.tabs.remove(tab.id).catch(() => {});
+                            resolve({ success: false, error: err.message });
+                        });
                 }
+                return false;
             };
+            const removedListener = (tabId) => {
+                if (tabId === tab.id) finish({ success: false, error: 'Tab closed before extraction' }, false);
+            };
+
+            timeoutId = setTimeout(() => finish({ success: false, error: 'Extraction timed out' }, true), 20000);
             chrome.runtime.onMessage.addListener(listener);
+            chrome.tabs.onRemoved.addListener(removedListener);
         });
     } catch (e) {
         return { success: false, error: e.message };

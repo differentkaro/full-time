@@ -35,8 +35,8 @@ To add this extension to Google Chrome:
 ## How to Use
 
 1.  **Pin the Extension:** For easy access, pin the "Iframe Extractor & Player Pro" to your Chrome toolbar.
-2.  **Open the Match List:** Click on the extension icon. It will automatically fetch a list of current and upcoming live events.
-3.  **Syncing:** If you don't see the latest events, click the **Refresh** button within the popup.
+2.  **Open the Side Panel:** Click the extension's toolbar icon to open the side panel (it stays open while you browse). It automatically fetches current and upcoming events, grouped by league, with search, All/Live/Upcoming filters, and auto-refresh every 60 seconds.
+3.  **Syncing:** If you don't see the latest events, click the **Refresh** button (top right) of the side panel.
 4.  **Watch a Stream:**
     - Locate the event you want to watch.
     - Click the **Watch Live** or **Watch Stream** button.

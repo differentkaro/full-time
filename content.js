@@ -1,4 +1,7 @@
 // content.js - V3.0 Advanced Detection
+(function () {
+if (window.__ifxContentLoaded) return; // already injected
+window.__ifxContentLoaded = true;
 
 function getCookies() {
     // We can't reach cookies from here if they are HttpOnly, but background can.
@@ -139,3 +142,4 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
     }
 });
+})();

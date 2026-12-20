@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iframe Extractor</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>Iframe Pro</h1>
+      </div>
+      <div class="header-actions">
+        <span class="live-pill" id="livePill" aria-live="polite"><span class="dot"></span><span id="liveCount">0 live</span></span>
+        <button id="refreshBtn" class="icon-btn" aria-label="Refresh matches" title="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="controls">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="search" type="search" placeholder="Search teams or leagues" aria-label="Search teams or leagues" autocomplete="off">
+      </div>
+      <div class="tabs" role="tablist" aria-label="Match filter">
+        <button class="tab" role="tab" data-filter="all" aria-selected="true">All <span class="count" id="cAll">0</span></button>
+        <button class="tab" role="tab" data-filter="live" aria-selected="false">Live <span class="count" id="cLive">0</span></button>
+        <button class="tab" role="tab" data-filter="upcoming" aria-selected="false">Upcoming <span class="count" id="cUp">0</span></button>
+      </div>
+    </div>
+    <main id="list" class="list" aria-live="polite"></main>
+    <footer class="footer" id="footer" hidden><span class="footer-dot"></span><span id="siteLabel"></span></footer>
+    <div id="toast" class="toast" role="alert" hidden></div>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
