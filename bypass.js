@@ -2,6 +2,22 @@
 (function() {
     if (window.__ifxBypassLoaded) return; // already injected
     try { Object.defineProperty(window, '__ifxBypassLoaded', { value: true, configurable: true }); } catch (e) { window.__ifxBypassLoaded = true; }
+    // --- Ad/popup neutralisation (page and frames) ---
+    try {
+        if (window.location.protocol !== 'chrome-extension:') {
+            const dummy = () => ({ closed: true, close() {}, focus() {}, blur() {}, postMessage() {}, location: { href: '' }, document: {} });
+            Object.defineProperty(window, 'open', { value: function() { return dummy(); }, writable: true, configurable: true });
+            document.addEventListener('click', (e) => {
+                try {
+                    const a = e.target && e.target.closest && e.target.closest('a[target]');
+                    if (!a || String(a.target).toLowerCase() !== '_blank') return;
+                    const u = new URL(a.href, location.href);
+                    if (u.hostname !== location.hostname) { e.preventDefault(); e.stopImmediatePropagation(); }
+                } catch (err) {}
+            }, true);
+        }
+    } catch (e) {}
+
     // Cycle 46/57: Synchronous Structural Masking
     try {
         if (window.location.protocol === 'chrome-extension:') {

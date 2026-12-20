@@ -12,8 +12,10 @@ let ruleIdCounter = 3000;
 const SITE_CONFIG = {
     'livesports088.is':  { d: 'afr.livesports088.is',  detailHost: 'www.808ball16.com' },
     '808ball16.com':     { d: 'afr.808ball16.com',     detailHost: 'www.808ball16.com' },
-    'livesports077.com': { d: 'afr.livesports077.com', detailHost: 'www.808ball12.com' },
-    '808ball12.com':     { d: 'afr.livesports077.com', detailHost: 'www.808ball12.com' }
+    // NOTE: mirrors rotate; 808ball12.com was retired (redirects to ads), so these
+    // entries now use www.808ball16.com for detail pages. detailHost may need updating again.
+    'livesports077.com': { d: 'afr.livesports077.com', detailHost: 'www.808ball16.com' },
+    '808ball12.com':     { d: 'afr.livesports077.com', detailHost: 'www.808ball16.com' }
 };
 const DEFAULT_SITE_KEY = 'livesports077.com';
 
@@ -49,6 +51,37 @@ function registrableDomain(hostname) {
     const take = (tld.length === 2 && ['co', 'com', 'org', 'net', 'gov', 'ac'].includes(sld)) ? 3 : 2;
     return parts.slice(-take).join('.');
 }
+
+// Registrable domains of every allowed site (detail hosts + site keys).
+const ALLOWED_SITE_DOMAINS = [...new Set([
+    ...Object.keys(SITE_CONFIG),
+    ...Object.values(SITE_CONFIG).map(c => c.detailHost)
+].map(registrableDomain))];
+
+// Known ad redirect hosts (blocked only inside extension-owned tabs).
+const AD_HOSTS = ['l2kimi.com'];
+
+// Session DNR rule-id ranges (3000+ is reserved for player rules and is purged by handleOpenPlayer).
+const NAV_LOCK_BASE = 2000;   // 2000-2499: detail-tab main_frame navigation lock
+const AD_BLOCK_BASE = 2500;   // 2500-2999: detail-tab ad host block
+let navRuleSeq = 0;
+
+// Tabs owned by the extension (detail + player): popups they spawn are closed.
+const guardedTabs = new Set();
+
+chrome.tabs.onCreated.addListener((tab) => {
+    if (tab.openerTabId !== undefined && guardedTabs.has(tab.openerTabId)) {
+        chrome.tabs.remove(tab.id).catch(() => {});
+    }
+});
+if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
+    chrome.webNavigation.onCreatedNavigationTarget.addListener((details) => {
+        if (guardedTabs.has(details.sourceTabId)) {
+            chrome.tabs.remove(details.tabId).catch(() => {});
+        }
+    });
+}
+chrome.tabs.onRemoved.addListener((tabId) => { guardedTabs.delete(tabId); });
 
 function siteFromKey(key) {
     const c = SITE_CONFIG[key];
@@ -195,11 +228,45 @@ async function handlePlayMatch(match) {
         const detailUrl = `https://${detailHost}/football/${match.matchId}-${match.teamLink}.html`;
         await setupGlobalRules(`https://${detailHost}`).catch(() => {});
         
-        // Cycle 88: SILENT RESOLVER (Invisible Tab Method)
-        const tab = await chrome.tabs.create({ 
-            url: detailUrl, 
-            active: true 
-        });
+        // Cycle 88: SILENT RESOLVER. Create blank first so tab-scoped rules exist before any network load.
+        const tab = await chrome.tabs.create({ url: 'about:blank', active: true });
+        guardedTabs.add(tab.id);
+        const seq = navRuleSeq++ % 500;
+        const lockRuleId = NAV_LOCK_BASE + seq;
+        const adRuleId = AD_BLOCK_BASE + seq;
+        const removeNavRules = () => chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [lockRuleId, adRuleId] }).catch(() => {});
+        try {
+            await chrome.declarativeNetRequest.updateSessionRules({
+                removeRuleIds: [lockRuleId, adRuleId],
+                addRules: [
+                    {
+                        id: lockRuleId,
+                        priority: 10,
+                        action: { type: 'block' },
+                        condition: {
+                            tabIds: [tab.id],
+                            resourceTypes: ['main_frame'],
+                            excludedRequestDomains: ALLOWED_SITE_DOMAINS
+                        }
+                    },
+                    {
+                        id: adRuleId,
+                        priority: 10,
+                        action: { type: 'block' },
+                        condition: {
+                            tabIds: [tab.id],
+                            requestDomains: AD_HOSTS,
+                            resourceTypes: ['main_frame', 'sub_frame', 'script']
+                        }
+                    }
+                ]
+            });
+            await chrome.tabs.update(tab.id, { url: detailUrl });
+        } catch (e) {
+            await removeNavRules();
+            chrome.tabs.remove(tab.id).catch(() => {});
+            return { success: false, error: 'Could not lock detail tab: ' + e.message };
+        }
 
         // Cycle 150: ON-DEMAND INJECTION
         const injectTools = (tabId) => {
@@ -247,8 +314,19 @@ async function handlePlayMatch(match) {
         return new Promise((resolve) => {
             let isResolved = false;
             let timeoutId = null;
+            let blockedRetries = 0;
+            const errorListener = (details) => {
+                if (details.tabId !== tab.id || details.frameId !== 0) return;
+                if (details.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
+                if (isResolved || blockedRetries >= 2) return;
+                blockedRetries++;
+                chrome.tabs.update(tab.id, { url: detailUrl }).catch(() => {});
+            };
+            chrome.webNavigation.onErrorOccurred.addListener(errorListener);
             const cleanup = () => {
                 clearTimeout(timeoutId);
+                chrome.webNavigation.onErrorOccurred.removeListener(errorListener);
+                removeNavRules();
                 chrome.runtime.onMessage.removeListener(listener);
                 chrome.tabs.onUpdated.removeListener(overlayListener);
                 chrome.tabs.onRemoved.removeListener(removedListener);
@@ -316,6 +394,7 @@ async function handleOpenPlayer(src, origin) {
     const playerUrl = chrome.runtime.getURL(`player.html?${searchParams.toString()}`);
     const tab = await chrome.tabs.create({ url: playerUrl, active: true });
     const tabId = tab.id;
+    guardedTabs.add(tabId);
 
     const urlObj = new URL(src);
     let originOnly = origin;
