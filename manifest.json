@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Iframe Extractor & Player Pro",
+  "name": "Full Time",
+  "short_name": "Full Time",
   "version": "10.0",
-  "description": "Ultra-Robust tool to extract and play video streams with stealth mode and security policy stripping (CORP/COEP/COOP).",
+  "description": "Live football in a clean, ad-free player. Side panel with live, upcoming and finished matches.",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",
@@ -29,16 +30,23 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; img-src * data:; frame-src https: http: *"
   },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "background": {
     "service_worker": "background.js"
   },
   "action": {
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "Iframe Extractor"
+    "default_title": "Open Full Time"
   },
   "web_accessible_resources": [
     {

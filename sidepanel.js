@@ -205,12 +205,24 @@ function render() {
             searching ? 'Try a different team or league.' : 'Check back soon or refresh.', !searching));
         return;
     }
+    const flagEl = (league) => {
+        const code = typeof window.flagFor === 'function' ? window.flagFor(league) : null;
+        if (!code) return el('span', 'flag-none');
+        const img = document.createElement('img');
+        img.className = 'flag';
+        img.src = 'flags/' + code + '.svg';
+        img.alt = '';
+        img.width = 18;
+        img.height = 12;
+        return img;
+    };
     const addSection = (name, ms, cls) => {
         const sec = el('section', 'league' + (cls ? ' ' + cls : '') + (state.collapsed.has(name) ? ' collapsed' : ''));
         const head = el('button', 'league-head');
         head.type = 'button';
         head.setAttribute('aria-expanded', String(!state.collapsed.has(name)));
         head.innerHTML = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+        if (!cls) head.append(flagEl(name));
         head.append(el('span', 'name', name), el('span', 'count', ms.length));
         head.addEventListener('click', () => {
             if (state.collapsed.has(name)) state.collapsed.delete(name); else state.collapsed.add(name);

@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Live Board</title>
+  <title>Full Time</title>
   <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <h1 class="wordmark">Live<br>Board</h1>
+      <div class="brand">
+        <img class="logo-mark" src="icons/logo.svg" width="40" height="40" alt="">
+        <h1 class="wordmark">Full<br>Time</h1>
+      </div>
       <div class="header-actions">
         <span class="live-pill" id="livePill" aria-live="polite"><span id="liveCount">0 ON</span></span>
         <button id="refreshBtn" class="icon-btn" aria-label="Refresh matches" title="Refresh">
@@ -29,6 +32,7 @@
     <footer class="footer" id="footer" hidden><span id="siteLabel"></span></footer>
     <div id="toast" class="toast" role="alert" hidden></div>
   </div>
+  <script src="flags.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

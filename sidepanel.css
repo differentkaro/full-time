@@ -18,7 +18,9 @@ button:disabled{cursor:progress}
 
 /* header */
 .header{position:sticky;top:0;z-index:30;height:var(--header-h);display:flex;align-items:stretch;justify-content:space-between;background:var(--paper);border-bottom:var(--rule-heavy)}
-.wordmark{margin:0;padding:0 12px;font-family:var(--display);font-weight:400;font-size:30px;line-height:.9;letter-spacing:-.01em;text-transform:uppercase;align-self:center}
+.brand{display:flex;align-items:center;gap:10px;padding:0 12px}
+.logo-mark{width:40px;height:40px;display:block;flex:none}
+.wordmark{margin:0;padding:0;font-family:var(--display);font-weight:400;font-size:30px;line-height:.9;letter-spacing:-.01em;text-transform:uppercase;align-self:center}
 .header-actions{display:flex;align-items:stretch}
 .live-pill{display:flex;align-items:center;justify-content:center;padding:0 14px;background:var(--signal);color:var(--ink);font-family:var(--display);font-size:20px;line-height:1;white-space:nowrap;border-left:var(--rule)}
 .live-pill.none{background:var(--paper);color:var(--mute)}
@@ -47,14 +49,18 @@ button:disabled{cursor:progress}
 /* list */
 .list{flex:1}
 .league{border-bottom:var(--rule)}
-.league-head{position:sticky;top:var(--header-h);z-index:20;width:100%;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--paper);border-bottom:var(--rule);text-align:left;font-weight:800;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.league+.league{margin-top:12px}
+.league-head{position:sticky;top:var(--header-h);z-index:20;width:100%;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--ink);color:var(--paper);border-bottom:2px solid var(--paper);text-align:left;font-weight:800;font-size:11px;letter-spacing:1px;text-transform:uppercase}
 .league-head .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .league-head .count{font-family:var(--display);font-weight:400;letter-spacing:0}
 .league-head .chev{width:14px;height:14px;flex:none;transition:transform .15s}
+.flag,.flag-none{width:18px;height:12px;flex:none;display:block;outline:1px solid #333;outline-offset:-1px;object-fit:cover}
+.flag-none{position:relative;background:var(--ink);border:1px solid #fff}
+.flag-none::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#fff}
 .league.collapsed .chev{transform:rotate(-90deg)}
 .league.collapsed .rows{display:none}
 .league.collapsed .league-head{border-bottom:0}
-.league-head:hover{background:var(--ink);color:var(--paper)}
+.league-head:hover{background:var(--signal);color:var(--ink)}
 .league-head:focus-visible{outline-offset:-5px}
 
 /* rows */
@@ -94,8 +100,8 @@ button:disabled{cursor:progress}
 .row.is-ft .score{color:var(--mute)}
 .row.is-ft .team-name{font-weight:500}
 .row.is-ft:hover .meta,.row.is-ft:focus-within .meta{color:var(--mute)}
-.league.ft .league-head{color:var(--mute)}
-.league.ft .league-head:hover{color:var(--paper)}
+.league.ft .league-head{background:var(--mute);color:var(--ink)}
+.league.ft .league-head:hover{background:var(--signal);color:var(--ink)}
 .notice{display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-bottom:var(--rule)}
 .notice strong{font-family:var(--display);font-weight:400;font-size:18px;text-transform:uppercase;letter-spacing:0}
 .notice span{font-size:13px;color:var(--mute)}
@@ -126,7 +132,9 @@ button:disabled{cursor:progress}
 
 @media (max-width:359px){
   :root{--side:72px;--score:26px;--header-h:68px}
-  .wordmark{font-size:26px;padding-left:10px}
+  .wordmark{font-size:26px}
+  .brand{padding-left:10px;gap:8px}
+  .logo-mark{width:34px;height:34px}
   .live-pill{padding:0 10px;font-size:17px}
   .row-main{padding:10px 10px 8px}
   .team-name{font-size:14px}

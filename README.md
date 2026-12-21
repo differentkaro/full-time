@@ -1,6 +1,10 @@
-# Iframe Extractor & Player Pro
+<img src="icons/icon128.png" width="64" alt="Full Time logo">
 
-A Chrome side panel that lists live matches from supported streaming sites and opens the stream in a clean, ad-free player tab.
+# Full Time
+
+*Formerly Iframe Extractor & Player Pro.*
+
+Live football in a clean, ad-free player. A Chrome side panel that lists live matches from supported streaming sites and opens the stream in a clean, ad-free player tab.
 
 <p>
   <img src="docs/screenshots/side-panel.png" width="360" alt="Side panel listing matches grouped by league">
@@ -15,7 +19,7 @@ The supported sites are full of ads. Clicking almost anything opens ad tabs or r
 
 **Side panel**
 - Search, plus All / Live / Next filters with counts
-- Matches grouped by league, with collapsible groups
+- Matches grouped by competition under black bands with country flags, with collapsible groups
 - Finished results from the last 24 hours under a collapsed "Earlier today" group, and a clear offline/error state with Retry when the feed is unreachable
 - Auto-refresh every 60 seconds while the panel is visible
 - Keyboard accessible
@@ -97,12 +101,15 @@ Mirrors are listed explicitly and are never auto-discovered. The `d` value and d
 | `sidepanel.html/.css/.js` | Side panel UI |
 | `player.html/.css/.js` | Player tab UI |
 | `fonts/` | Bundled Archivo Black and Inter Tight, with license |
-| `icons/` | Extension icons |
+| `icons/` | FT logo (`logo.svg`) and extension icons |
+| `flags.js`, `flags/` | League-to-country mapping and bundled flag SVGs |
 | `docs/screenshots/` | README images |
 
 ## Credits and licenses
 
 Fonts: Archivo Black and Inter Tight, licensed under SIL OFL 1.1 (see `fonts/OFL.txt`).
+
+Flags: [flag-icons](https://github.com/lipis/flag-icons), MIT (see `flags/LICENSE`).
 
 ## Disclaimer
 
