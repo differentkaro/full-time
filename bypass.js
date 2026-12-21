@@ -1,4 +1,4 @@
-// bypass.js - V9.0 Definitive Behavioral Bypasses
+// bypass.js - Full Time - Definitive Behavioral Bypasses
 (function() {
     if (window.__ifxBypassLoaded) return; // already injected
     try { Object.defineProperty(window, '__ifxBypassLoaded', { value: true, configurable: true }); } catch (e) { window.__ifxBypassLoaded = true; }
@@ -101,7 +101,7 @@
             }
 
             window.IFRAME_EXTRACTOR_PRO_ACTIVE = true;
-            console.log(`Iframe Extractor Pro V9.0: Active (Cycles 1-58)`);
+            console.log(`[Full Time] Active (Cycles 1-58)`);
         } catch (e) {}
     }, jitter);
 })();
